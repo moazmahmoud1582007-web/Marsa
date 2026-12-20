@@ -1,0 +1,265 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Public-safe non-PII user preferences and account metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "visitorType": { "type": "string", "enum": ["international", "egyptian"] },
+        "visitPurpose": { "type": "string", "enum": ["tourism", "medical", "education", "business", "government", "family", "other"] },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ar"] },
+        "preferredCurrency": { "type": "string", "enum": ["USD", "EUR", "GBP", "EGP"] },
+        "accessibilityNeeds": { "type": "string", "maxLength": 500 },
+        "dietaryNotes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "visitorType", "visitPurpose", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "User Private PII",
+      "description": "Strictly isolated personal contact details readable only by owner and authorized admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "nationality": { "type": "string", "maxLength": 80 },
+        "emergencyContactName": { "type": "string", "maxLength": 120 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 40 },
+        "privacyShareMinimal": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "privacyShareMinimal", "updatedAt"]
+    },
+    "Property": {
+      "title": "Company-Approved Property",
+      "description": "Vetted hotel or serviced apartment controlled by Qafila.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nameEn": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "city": { "type": "string", "enum": ["Cairo", "New Cairo", "Giza", "Alexandria", "Luxor", "Aswan", "Sharm El Sheikh"] },
+        "districtEn": { "type": "string", "maxLength": 100 },
+        "districtAr": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "enum": ["hotel", "serviced_apartment", "executive_residence", "medical_suite"] },
+        "nightlyRateUsd": { "type": "number" },
+        "serviceFeeUsd": { "type": "number" },
+        "available": { "type": "boolean" },
+        "backupPropertyId": { "type": "string", "maxLength": 64 },
+        "backupDistanceKm": { "type": "number" },
+        "rating": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nameEn", "nameAr", "city", "type", "nightlyRateUsd", "serviceFeeUsd", "available", "updatedAt"]
+    },
+    "Partner": {
+      "title": "Contracted Service Partner",
+      "description": "Internal partner record for accommodation and transport vendors.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["accommodation", "transportation", "medical_support", "concierge"] },
+        "city": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["approved", "pending", "suspended"] },
+        "contractRateMarginPct": { "type": "number" },
+        "backupTier": { "type": "string", "enum": ["primary", "backup_ready", "standard"] },
+        "integrationMode": { "type": "string", "enum": ["contract_portal", "api_ready_indrive", "manual_dispatch"] },
+        "slaMinutes": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "city", "status", "contractRateMarginPct", "backupTier", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Managed booking owned by Qafila on behalf of a customer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyNameEn": { "type": "string", "maxLength": 160 },
+        "propertyNameAr": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 64 },
+        "checkIn": { "type": "string", "maxLength": 20 },
+        "checkOut": { "type": "string", "maxLength": 20 },
+        "guests": { "type": "number" },
+        "visitorType": { "type": "string", "enum": ["international", "egyptian"] },
+        "visitPurpose": { "type": "string", "enum": ["tourism", "medical", "education", "business", "government", "family", "other"] },
+        "nights": { "type": "number" },
+        "totalUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending_review", "confirmed", "checked_in", "extension_requested", "disrupted", "reassigned", "completed", "cancelled"] },
+        "paymentMode": { "type": "string", "enum": ["sandbox_authorized", "sandbox_pending"] },
+        "specialRequests": { "type": "string", "maxLength": 600 },
+        "stayPassCode": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "referenceCode", "propertyId", "propertyNameEn", "checkIn", "checkOut", "guests", "nights", "totalUsd", "status", "paymentMode", "createdAt", "updatedAt"]
+    },
+    "TransportRequest": {
+      "title": "Transportation Request",
+      "description": "Airport pickup, inter-city transfer, or scheduled ride managed by Qafila.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "maxLength": 64 },
+        "type": { "type": "string", "enum": ["airport_pickup", "airport_to_stay", "scheduled_ride", "medical_shuttle"] },
+        "pickupLocation": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "dropoffLocation": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "pickupDateTime": { "type": "string", "maxLength": 40 },
+        "flightNumber": { "type": "string", "maxLength": 24 },
+        "passengers": { "type": "number" },
+        "vehicleTier": { "type": "string", "enum": ["executive_sedan", "family_van", "accessible_van", "business_suv"] },
+        "providerAdapter": { "type": "string", "enum": ["qafila_fleet", "indrive_api_ready", "careem_partner_slot"] },
+        "fareUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["requested", "assigned", "en_route", "completed", "cancelled"] },
+        "meetupCode": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "type", "pickupLocation", "dropoffLocation", "pickupDateTime", "passengers", "vehicleTier", "fareUsd", "status", "createdAt", "updatedAt"]
+    },
+    "Incident": {
+      "title": "Backup Network Incident",
+      "description": "Disruption logged under the Visitor Backup Network requiring employee review and approval.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "enum": ["accommodation_cancelled", "transport_delay", "room_unavailable", "provider_issue"] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "summary": { "type": "string", "minLength": 4, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["registered", "team_alerted", "evaluating_alternatives", "awaiting_approval", "approved_replacement", "guest_notified", "resolved"] },
+        "proposedPropertyId": { "type": "string", "maxLength": 64 },
+        "proposedDeltaUsd": { "type": "number" },
+        "approvedByUid": { "type": "string", "maxLength": 128 },
+        "resolutionNote": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "category", "severity", "summary", "status", "createdAt", "updatedAt"]
+    },
+    "SupportMessage": {
+      "title": "Support Message",
+      "description": "Centralized company-only customer support message.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderRole": { "type": "string", "enum": ["customer", "employee", "admin"] },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "subject": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "isEmergency": { "type": "boolean" },
+        "bookingRef": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "senderRole", "senderName", "body", "isEmergency", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "Notification",
+      "description": "Customer or staff notification update.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titleEn": { "type": "string", "maxLength": 140 },
+        "titleAr": { "type": "string", "maxLength": 140 },
+        "bodyEn": { "type": "string", "maxLength": 500 },
+        "bodyAr": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["booking", "transport", "backup", "support"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "titleEn", "bodyEn", "category", "read", "createdAt"]
+    },
+    "PartnerDispatch": {
+      "title": "Anonymized Partner Dispatch",
+      "description": "Restricted fulfillment instruction sent to a partner with ZERO customer PII (no email, phone, passport, or payment info).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingRef": { "type": "string", "maxLength": 32 },
+        "guestInitials": { "type": "string", "maxLength": 12 },
+        "checkIn": { "type": "string", "maxLength": 20 },
+        "checkOut": { "type": "string", "maxLength": 20 },
+        "guestCount": { "type": "number" },
+        "serviceType": { "type": "string", "enum": ["accommodation", "transfer"] },
+        "roomOrVehicleTier": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["issued", "acknowledged", "fulfilled", "flagged_issue"] },
+        "contractPayoutUsd": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "partnerId", "bookingRef", "guestInitials", "serviceType", "status", "contractPayoutUsd", "updatedAt"]
+    },
+    "Feedback": {
+      "title": "Customer Feedback",
+      "description": "Stay and service rating submitted to Qafila.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "maxLength": 64 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "rating", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public-safe user profile and preferences."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strictly isolated PII document (docId='info')."
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/Property" },
+      "description": "Company-approved public accommodation inventory."
+    },
+    "/partners/{partnerId}": {
+      "schema": { "$ref": "#/entities/Partner" },
+      "description": "Contracted service partners (admin/staff only)."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Managed customer bookings owned by Qafila."
+    },
+    "/transportRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/TransportRequest" },
+      "description": "Airport pickups and scheduled transportation."
+    },
+    "/incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/Incident" },
+      "description": "Visitor Backup Network disruption incidents."
+    },
+    "/supportMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Centralized company-only support conversation entries."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "User notifications."
+    },
+    "/partnerDispatches/{dispatchId}": {
+      "schema": { "$ref": "#/entities/PartnerDispatch" },
+      "description": "Anonymized partner fulfillment instructions containing zero customer PII."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/Feedback" },
+      "description": "Customer post-stay feedback."
+    }
+  }
+}

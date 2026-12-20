@@ -1,0 +1,6 @@
+{
+  "name": "Qafila — Smart Visitor Services Egypt",
+  "description": "Premium bilingual mobile-first platform managing accommodations, transportation, support, and disruption backup for international and Egyptian visitors across Egypt.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

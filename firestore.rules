@@ -1,0 +1,462 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'moaz.mahmoud.15.8.2007@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStaff() {
+      return isAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/staff/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'visitorType', 'visitPurpose', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'visitorType', 'visitPurpose', 'preferredLanguage', 'preferredCurrency', 'accessibilityNeeds', 'dietaryNotes', 'createdAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.visitorType in ['international', 'egyptian']
+        && data.visitPurpose in ['tourism', 'medical', 'education', 'business', 'government', 'family', 'other']
+        && data.preferredLanguage in ['en', 'ar']
+        && (!( 'preferredCurrency' in data) || data.preferredCurrency in ['USD', 'EUR', 'GBP', 'EGP'])
+        && isOptionalString(data, 'accessibilityNeeds', 500)
+        && isOptionalString(data, 'dietaryNotes', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'privacyShareMinimal', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'nationality', 'emergencyContactName', 'emergencyContactPhone', 'privacyShareMinimal', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 200
+        && isOptionalString(data, 'phone', 40)
+        && isOptionalString(data, 'nationality', 80)
+        && isOptionalString(data, 'emergencyContactName', 120)
+        && isOptionalString(data, 'emergencyContactPhone', 40)
+        && data.privacyShareMinimal is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProperty(data) {
+      return data.keys().hasAll(['id', 'nameEn', 'nameAr', 'city', 'type', 'nightlyRateUsd', 'serviceFeeUsd', 'available', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'nameEn', 'nameAr', 'city', 'districtEn', 'districtAr', 'type', 'nightlyRateUsd', 'serviceFeeUsd', 'available', 'backupPropertyId', 'backupDistanceKm', 'rating', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.nameEn is string && data.nameEn.size() >= 2 && data.nameEn.size() <= 160
+        && data.nameAr is string && data.nameAr.size() >= 2 && data.nameAr.size() <= 160
+        && data.city in ['Cairo', 'New Cairo', 'Giza', 'Alexandria', 'Luxor', 'Aswan', 'Sharm El Sheikh']
+        && isOptionalString(data, 'districtEn', 100)
+        && isOptionalString(data, 'districtAr', 100)
+        && data.type in ['hotel', 'serviced_apartment', 'executive_residence', 'medical_suite']
+        && data.nightlyRateUsd is number && data.nightlyRateUsd >= 0 && data.nightlyRateUsd <= 50000
+        && data.serviceFeeUsd is number && data.serviceFeeUsd >= 0 && data.serviceFeeUsd <= 5000
+        && data.available is bool
+        && isOptionalString(data, 'backupPropertyId', 64)
+        && isOptionalNumber(data, 'backupDistanceKm', 0, 500)
+        && isOptionalNumber(data, 'rating', 0, 5)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartner(data) {
+      return data.keys().hasAll(['id', 'name', 'category', 'city', 'status', 'contractRateMarginPct', 'backupTier', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'category', 'city', 'status', 'contractRateMarginPct', 'backupTier', 'integrationMode', 'slaMinutes', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.category in ['accommodation', 'transportation', 'medical_support', 'concierge']
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.status in ['approved', 'pending', 'suspended']
+        && data.contractRateMarginPct is number && data.contractRateMarginPct >= 0 && data.contractRateMarginPct <= 80
+        && data.backupTier in ['primary', 'backup_ready', 'standard']
+        && (!( 'integrationMode' in data) || data.integrationMode in ['contract_portal', 'api_ready_indrive', 'manual_dispatch'])
+        && isOptionalNumber(data, 'slaMinutes', 1, 1440)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['id', 'userId', 'referenceCode', 'propertyId', 'propertyNameEn', 'checkIn', 'checkOut', 'guests', 'nights', 'totalUsd', 'status', 'paymentMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'referenceCode', 'propertyId', 'propertyNameEn', 'propertyNameAr', 'city', 'checkIn', 'checkOut', 'guests', 'visitorType', 'visitPurpose', 'nights', 'totalUsd', 'status', 'paymentMode', 'specialRequests', 'stayPassCode', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 32
+        && data.propertyId is string && isValidId(data.propertyId)
+        && data.propertyNameEn is string && data.propertyNameEn.size() <= 160
+        && isOptionalString(data, 'propertyNameAr', 160)
+        && isOptionalString(data, 'city', 64)
+        && data.checkIn is string && data.checkIn.size() <= 20
+        && data.checkOut is string && data.checkOut.size() <= 20
+        && data.guests is number && data.guests >= 1 && data.guests <= 20
+        && (!( 'visitorType' in data) || data.visitorType in ['international', 'egyptian'])
+        && (!( 'visitPurpose' in data) || data.visitPurpose in ['tourism', 'medical', 'education', 'business', 'government', 'family', 'other'])
+        && data.nights is number && data.nights >= 1 && data.nights <= 365
+        && data.totalUsd is number && data.totalUsd >= 0 && data.totalUsd <= 250000
+        && data.status in ['pending_review', 'confirmed', 'checked_in', 'extension_requested', 'disrupted', 'reassigned', 'completed', 'cancelled']
+        && data.paymentMode in ['sandbox_authorized', 'sandbox_pending']
+        && isOptionalString(data, 'specialRequests', 600)
+        && isOptionalString(data, 'stayPassCode', 32)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransportRequest(data) {
+      return data.keys().hasAll(['id', 'userId', 'type', 'pickupLocation', 'dropoffLocation', 'pickupDateTime', 'passengers', 'vehicleTier', 'fareUsd', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'bookingId', 'type', 'pickupLocation', 'dropoffLocation', 'pickupDateTime', 'flightNumber', 'passengers', 'vehicleTier', 'providerAdapter', 'fareUsd', 'status', 'meetupCode', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && isOptionalString(data, 'bookingId', 64)
+        && data.type in ['airport_pickup', 'airport_to_stay', 'scheduled_ride', 'medical_shuttle']
+        && data.pickupLocation is string && data.pickupLocation.size() >= 2 && data.pickupLocation.size() <= 200
+        && data.dropoffLocation is string && data.dropoffLocation.size() >= 2 && data.dropoffLocation.size() <= 200
+        && data.pickupDateTime is string && data.pickupDateTime.size() <= 40
+        && isOptionalString(data, 'flightNumber', 24)
+        && data.passengers is number && data.passengers >= 1 && data.passengers <= 16
+        && data.vehicleTier in ['executive_sedan', 'family_van', 'accessible_van', 'business_suv']
+        && (!( 'providerAdapter' in data) || data.providerAdapter in ['qafila_fleet', 'indrive_api_ready', 'careem_partner_slot'])
+        && data.fareUsd is number && data.fareUsd >= 0 && data.fareUsd <= 5000
+        && data.status in ['requested', 'assigned', 'en_route', 'completed', 'cancelled']
+        && isOptionalString(data, 'meetupCode', 16)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIncident(data) {
+      return data.keys().hasAll(['id', 'userId', 'category', 'severity', 'summary', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'bookingId', 'category', 'severity', 'summary', 'status', 'proposedPropertyId', 'proposedDeltaUsd', 'approvedByUid', 'resolutionNote', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && isOptionalString(data, 'bookingId', 64)
+        && data.category in ['accommodation_cancelled', 'transport_delay', 'room_unavailable', 'provider_issue']
+        && data.severity in ['low', 'medium', 'high', 'critical']
+        && data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 500
+        && data.status in ['registered', 'team_alerted', 'evaluating_alternatives', 'awaiting_approval', 'approved_replacement', 'guest_notified', 'resolved']
+        && isOptionalString(data, 'proposedPropertyId', 64)
+        && isOptionalNumber(data, 'proposedDeltaUsd', -10000, 50000)
+        && isOptionalString(data, 'approvedByUid', 128)
+        && isOptionalString(data, 'resolutionNote', 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportMessage(data) {
+      return data.keys().hasAll(['id', 'userId', 'senderRole', 'senderName', 'body', 'isEmergency', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'senderRole', 'senderName', 'subject', 'body', 'isEmergency', 'bookingRef', 'createdAt'])
+        && data.id is string && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.senderRole in ['customer', 'employee', 'admin']
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+        && isOptionalString(data, 'subject', 120)
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1500
+        && data.isEmergency is bool
+        && isOptionalString(data, 'bookingRef', 32)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'userId', 'titleEn', 'bodyEn', 'category', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'titleEn', 'titleAr', 'bodyEn', 'bodyAr', 'category', 'read', 'createdAt'])
+        && data.id is string && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.titleEn is string && data.titleEn.size() <= 140
+        && isOptionalString(data, 'titleAr', 140)
+        && data.bodyEn is string && data.bodyEn.size() <= 500
+        && isOptionalString(data, 'bodyAr', 500)
+        && data.category in ['booking', 'transport', 'backup', 'support']
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPartnerDispatch(data) {
+      return data.keys().hasAll(['id', 'partnerId', 'bookingRef', 'guestInitials', 'serviceType', 'status', 'contractPayoutUsd', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'partnerId', 'bookingRef', 'guestInitials', 'checkIn', 'checkOut', 'guestCount', 'serviceType', 'roomOrVehicleTier', 'status', 'contractPayoutUsd', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.partnerId is string && isValidId(data.partnerId)
+        && data.bookingRef is string && data.bookingRef.size() <= 32
+        && data.guestInitials is string && data.guestInitials.size() <= 12
+        && isOptionalString(data, 'checkIn', 20)
+        && isOptionalString(data, 'checkOut', 20)
+        && isOptionalNumber(data, 'guestCount', 1, 20)
+        && data.serviceType in ['accommodation', 'transfer']
+        && isOptionalString(data, 'roomOrVehicleTier', 80)
+        && data.status in ['issued', 'acknowledged', 'fulfilled', 'flagged_issue']
+        && data.contractPayoutUsd is number && data.contractPayoutUsd >= 0 && data.contractPayoutUsd <= 250000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll(['id', 'userId', 'rating', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'bookingId', 'rating', 'comment', 'createdAt'])
+        && data.id is string && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && isOptionalString(data, 'bookingId', 64)
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && isOptionalString(data, 'comment', 800)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Role anchor collections (admin managed only)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /staff/{staffUid} {
+      allow get: if isValidId(staffUid) && (isOwner(staffUid) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Startup connection probe
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // Users (non-PII preferences)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isStaff());
+      allow list: if isStaff();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(userId) || isAdmin());
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Strictly isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create, update: if isValidId(userId) && isValidId(docId) && docId == 'info'
+          && isVerified() && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Public company-approved accommodation catalog (no PII or partner margins)
+    match /properties/{propertyId} {
+      allow get: if isValidId(propertyId);
+      allow list: if true;
+      allow create: if isValidId(propertyId) && isAdmin()
+        && isValidProperty(incoming())
+        && incoming().id == propertyId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(propertyId) && isAdmin()
+        && isValidProperty(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(propertyId) && isAdmin();
+    }
+
+    // Contracted service partners (strictly staff/admin only)
+    match /partners/{partnerId} {
+      allow get: if isValidId(partnerId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(partnerId) && isAdmin()
+        && isValidPartner(incoming())
+        && incoming().id == partnerId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(partnerId) && isAdmin()
+        && isValidPartner(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(partnerId) && isAdmin();
+    }
+
+    // Managed Bookings
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow create: if isValidId(bookingId) && isVerified()
+        && isValidBooking(incoming())
+        && incoming().id == bookingId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending_review'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(bookingId) && isVerified()
+        && isValidBooking(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isStaff() || (
+            existing().userId == request.auth.uid
+            && !(existing().status in ['completed', 'cancelled'])
+            && incoming().status in ['extension_requested', 'cancelled']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkOut', 'specialRequests', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // Transportation Requests
+    match /transportRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow create: if isValidId(requestId) && isVerified()
+        && isValidTransportRequest(incoming())
+        && incoming().id == requestId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'requested'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) && isVerified()
+        && isValidTransportRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isStaff() || (
+            existing().userId == request.auth.uid
+            && !(existing().status in ['completed', 'cancelled'])
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Visitor Backup Network Incidents (replacements require staff/admin approval)
+    match /incidents/{incidentId} {
+      allow get: if isValidId(incidentId) && isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow create: if isValidId(incidentId) && isVerified()
+        && isValidIncident(incoming())
+        && incoming().id == incidentId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'registered'
+        && !( 'approvedByUid' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(incidentId) && isVerified()
+        && isValidIncident(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isStaff();
+      allow delete: if isValidId(incidentId) && isAdmin();
+    }
+
+    // Centralized Company Support Messages (no direct partner-to-customer channel)
+    match /supportMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow create: if isValidId(messageId) && isVerified()
+        && isValidSupportMessage(incoming())
+        && incoming().id == messageId
+        && incoming().createdAt == request.time
+        && (
+          (incoming().userId == request.auth.uid && incoming().senderRole == 'customer')
+          || (isStaff() && incoming().senderRole in ['employee', 'admin'])
+        );
+      allow update: if false;
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow create: if isValidId(notificationId) && isStaff()
+        && isValidNotification(incoming())
+        && incoming().id == notificationId
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isVerified()
+        && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && existing().userId == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // Anonymized Partner Dispatches (zero customer PII)
+    match /partnerDispatches/{dispatchId} {
+      allow get: if isValidId(dispatchId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(dispatchId) && isStaff()
+        && isValidPartnerDispatch(incoming())
+        && incoming().id == dispatchId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(dispatchId) && isStaff()
+        && isValidPartnerDispatch(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(dispatchId) && isAdmin();
+    }
+
+    // Post-stay Feedback
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isStaff());
+      allow create: if isValidId(feedbackId) && isVerified()
+        && isValidFeedback(incoming())
+        && incoming().id == feedbackId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(feedbackId) && isAdmin();
+    }
+  }
+}
