@@ -97,6 +97,7 @@ import {
   PartnerManagementScreen,
 } from './components/screens/OperationsScreens';
 import { MarsaEssentialsHub } from './components/MarsaEssentials';
+import { MarsaEcosystem } from './components/MarsaEcosystem';
 import { OfflineIndicator, PWAInstallButton } from './components/ui/PWAInstallButton';
 
 const DEFAULT_PROFILE: UserProfileData = {
@@ -959,6 +960,12 @@ export default function App() {
                 onSetVisitorType={setVisitorType}
                 onSetVisitPurpose={setVisitPurpose}
                 onNavigate={navigate}
+              />
+              <MarsaEcosystem
+                lang={lang}
+                onExplore={() => navigate('search')}
+                onTransport={() => navigate('transport')}
+                onSupport={() => navigate('support')}
               />
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
                 <MarsaEssentialsHub
